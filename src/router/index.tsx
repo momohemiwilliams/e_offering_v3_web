@@ -149,6 +149,15 @@ function Guarded({ route }: { route: AppRoute }) {
     if (route.auth && !accessToken) {
         return <Navigate to={`/auth/login?returnUrl=${encodeURIComponent(location.pathname + location.search)}`} replace />;
     }
+    // Data Privacy Consent: no module opens until the current notice is accepted. The API
+    // refuses them too; this only spares the user a page that would fail to load.
+    if (accessToken && user?.privacy_consent_required && route.path !== '/auth/privacy-consent' && route.path !== '/auth/reset-password') {
+        const returnUrl = route.guest ? '' : `?returnUrl=${encodeURIComponent(location.pathname + location.search)}`;
+        return <Navigate to={`/auth/privacy-consent${returnUrl}`} replace />;
+    }
+    if (route.path === '/auth/privacy-consent' && accessToken && user && !user.privacy_consent_required) {
+        return <Navigate to={homeFor(user)} replace />;
+    }
     if (route.guest && accessToken) {
         return <Navigate to={homeFor(user)} replace />;
     }

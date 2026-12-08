@@ -255,6 +255,15 @@ function applyResult(path: string, result: any) {
         return;
     }
 
+    // Consent given: store the updated user (which lifts the router's consent gate) and go on
+    // to the page the user was heading for, else their dashboard.
+    if (path === 'auth/privacy-consent' && data.user) {
+        auth.applyUser(data.user);
+        if (result?.message) app.setFlash('success', result.message);
+        navigateTo(new URLSearchParams(window.location.search).get('returnUrl') ?? '/dashboard', { replace: true });
+        return;
+    }
+
     // A milestone (e.g. full access unlocked) gets a pop-up on the page it opens, not a toast.
     const popup = data.popup as { title?: string; text?: string; icon?: 'success' | 'warning' } | undefined;
     if (popup) void (popup.icon === 'warning' ? alertWarning : alertSuccess)(popup.title ?? 'Success', popup.text ?? result?.message ?? '');
