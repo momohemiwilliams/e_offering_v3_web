@@ -60,6 +60,15 @@ export const rules = {
         (v) =>
             !blank(v) && !/^(?=.*[\p{L}\p{N}])[\p{L}\p{N} .,&'’()/-]+$/u.test(text(v)) ? message : undefined,
 
+    /**
+     * Addresses: the institution-name characters plus # and :. Mirrors the registered-address
+     * rule in RegistrationController::update.
+     */
+    address:
+        (message = 'Address contains invalid characters.'): Rule =>
+        (v) =>
+            !blank(v) && !/^(?=.*[\p{L}\p{N}])[\p{L}\p{N} .,&'’()/#:-]+$/u.test(text(v)) ? message : undefined,
+
     /** People's names: letters, spaces and . , ' ’ -. Mirrors TspUserController::NAME_REGEX. */
     personName:
         (message = 'Name contains invalid characters.'): Rule =>
