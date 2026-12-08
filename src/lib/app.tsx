@@ -176,9 +176,13 @@ export function installDownloadLinks(): () => void {
         event.preventDefault();
 
         try {
+            // A signed link (invoice and receipt PDFs) is already a complete API address and its
+            // signature covers that exact address, so it is fetched as it is. Rebuilding it from
+            // the API base doubled the API path when the API shares the site's host (UAT).
+            const signed = url.searchParams.has('signature');
             const token = useAuthStore.getState().accessToken;
-            const response = await fetch(`${baseUrl}${apiPath(url.pathname)}${url.search}`, {
-                headers: { Authorization: `Bearer ${token}`, Accept: '*/*' }
+            const response = await fetch(signed ? url.href : `${baseUrl}${apiPath(url.pathname)}${url.search}`, {
+                headers: signed ? { Accept: '*/*' } : { Authorization: `Bearer ${token}`, Accept: '*/*' }
             });
             if (!response.ok) throw new Error('The file could not be downloaded. Please try again.');
             const name = /filename="?([^";]+)"?/.exec(response.headers.get('Content-Disposition') ?? '')?.[1] ?? 'download';
