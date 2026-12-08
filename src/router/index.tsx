@@ -1,8 +1,8 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useState, type ComponentType } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { PageLoader } from '@/components/page-loader';
 import AppLayout from '@/layouts/app-layout';
-import { api, ApiError, apiPath, installDownloadLinks, setNavigate, useAppState, usePageProps } from '@/lib/app';
+import { api, ApiError, apiPath, installDownloadLinks, markNotificationRead, setNavigate, useAppState, usePageProps } from '@/lib/app';
 import '@/lib/url';
 import { useAuthStore } from '@/stores/auth';
 import type { AuthUser } from '@/types';
@@ -62,6 +62,7 @@ function Screen({ route }: { route: AppRoute }) {
     const signedIn = useAuthStore((s) => !!s.accessToken);
     const [ready, setReady] = useState(!route.api);
     const [failure, setFailure] = useState('');
+    const markedNotificationRef = useRef<string | null>(null);
 
     useEffect(() => {
         route.onArrive?.(new URLSearchParams(location.search), () => navigate(location.pathname, { replace: true }));
@@ -74,8 +75,11 @@ function Screen({ route }: { route: AppRoute }) {
 
         if (!route.api) {
             usePageProps.setState({ props: local });
+            setFailure('');
             setReady(true);
         } else {
+            setReady(false);
+            setFailure('');
             const path = route.api === true ? apiPath(location.pathname) + location.search : route.api;
             api('GET', path)
                 .then((result) => {
@@ -103,6 +107,13 @@ function Screen({ route }: { route: AppRoute }) {
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [location.pathname, location.search, reloads]);
+
+    useEffect(() => {
+        const notificationId = (location.state as { markNotificationRead?: string } | null)?.markNotificationRead;
+        if (!ready || failure || !notificationId || markedNotificationRef.current === notificationId) return;
+        markedNotificationRef.current = notificationId;
+        markNotificationRead(notificationId);
+    }, [ready, failure, location.state]);
 
     // Subscribed, so a page re-renders when its props arrive instead of keeping a stale snapshot.
     const storeProps = usePageProps((s) => s.props);
@@ -199,7 +210,7 @@ function NavigationBridge() {
 
 export default function AppRouter() {
     return (
-        <BrowserRouter>
+        <BrowserRouter basename={import.meta.env.BASE_URL}>
             <NavigationBridge />
             <Routes>
                 {[...AuthRoutes, ...MainRoutes, ...ScreenRoutes].map((route) => (

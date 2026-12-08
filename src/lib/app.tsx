@@ -69,6 +69,44 @@ export const setNavigate = (navigate: NavigateFunction) => {
     navigateTo = navigate;
 };
 
+/**
+ * Converts a full or relative frontend URL into a router-relative path (stripping any
+ * deployment base path such as "/eoffering" so BrowserRouter does not prepend it twice).
+ */
+export function appPath(target: string): string {
+    const url = new URL(target, window.location.origin);
+    const base = import.meta.env.BASE_URL.replace(/\/+$/, '');
+    let pathname = url.pathname;
+    if (base && (pathname === base || pathname.startsWith(`${base}/`))) {
+        pathname = pathname.slice(base.length) || '/';
+    }
+    return `${pathname}${url.search}${url.hash}`;
+}
+
+/**
+ * Opens a notification's target page first and defers marking it as read until that page
+ * loads successfully; notifications without a target URL are marked read immediately.
+ */
+export function openNotification(notification: { id: string; url: string | null; read_at: string | null }): void {
+    if (!notification.url) {
+        if (!notification.read_at) {
+            router.post(route('notifications.read', notification.id));
+        }
+        return;
+    }
+
+    navigateTo(appPath(notification.url), {
+        state: notification.read_at ? undefined : { markNotificationRead: notification.id }
+    });
+}
+
+export function markNotificationRead(id: string): void {
+    void api('POST', `notifications/${id}/read`)
+        .then(() => api('GET', 'auth/me'))
+        .then((result) => useAuthStore.getState().applyUser(result.data))
+        .catch(() => undefined);
+}
+
 /** "/register/..." is the screen address; the API serves those actions under "onboarding/...". */
 export function apiPath(url: string): string {
     return url
@@ -240,7 +278,7 @@ function applyResult(path: string, result: any) {
     } else if (typeof data.redirect === 'string') {
         goTo(data.redirect);
     } else if (typeof data.url === 'string') {
-        goTo(new URL(data.url).pathname);
+        goTo(appPath(data.url));
     } else if (path === 'auth/reset-password') {
         navigateTo('/auth/login');
     } else {
